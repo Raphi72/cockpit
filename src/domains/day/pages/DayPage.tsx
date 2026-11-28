@@ -279,7 +279,7 @@ export function DayPage() {
               ))}
             </div>
           </div>
-          <SidePanel modules={library} oneOffs={oneOffs} mode={mode} toPlace={toPlace?.planned ?? null} deadlines={toPlace?.deadlines ?? []} />
+          <SidePanel modules={library} oneOffs={oneOffs} mode={mode} toPlace={toPlace?.planned ?? null} deadlines={toPlace?.deadlines ?? []} undated={toPlace?.undated ?? []} />
         </div>
       </DayDnd>
 

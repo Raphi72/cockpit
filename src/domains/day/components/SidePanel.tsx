@@ -77,6 +77,7 @@ export function SidePanel({
   mode,
   toPlace,
   deadlines = [],
+  undated = [],
 }: {
   modules: Module[];
   oneOffs: Module[];
@@ -84,6 +85,8 @@ export function SidePanel({
   toPlace: TaskItem[] | null;
   /** Ce qui a une échéance dans les deux semaines, pas encore placé : à caser avant la date. */
   deadlines?: TaskItem[];
+  /** Les devoirs sans aucune date : à faire un jour, nulle part ailleurs. */
+  undated?: TaskItem[];
 }) {
   const [editing, setEditing] = useState<{ module?: Module; oneOff?: boolean } | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -143,7 +146,7 @@ export function SidePanel({
               ))}
             </ul>
           )}
-          {toPlace.length === 0 && oneOffs.length === 0 && deadlines.length === 0 ? (
+          {toPlace.length === 0 && oneOffs.length === 0 && deadlines.length === 0 && undated.length === 0 ? (
             <p className="text-meta text-ink-3">Tout ce qui est prévu ce jour-là est dans un bloc.</p>
           ) : (
             <ul>
@@ -158,6 +161,16 @@ export function SidePanel({
               <ul>
                 {deadlines.map((task) => (
                   <ToPlaceRow key={task.id} task={task} due={task.dueDate ?? undefined} />
+                ))}
+              </ul>
+            </>
+          )}
+          {undated.length > 0 && (
+            <>
+              <p className="mt-3 mb-1 text-meta text-ink-3">Devoirs sans date</p>
+              <ul>
+                {undated.map((task) => (
+                  <ToPlaceRow key={task.id} task={task} />
                 ))}
               </ul>
             </>

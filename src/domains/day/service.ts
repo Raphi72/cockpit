@@ -23,9 +23,11 @@ export const TO_PLACE_DEADLINE_DAYS = 14;
  * « À caser » d'un jour : d'abord ce qui est prévu ce jour-là (aujourd'hui : le retard compris), puis ce
  * qui a une échéance dans les deux semaines (un devoir pour lundi, une deadline de tâche) et qu'il faut
  * bien faire un jour : pas encore dans un bloc, ni prévu un jour plus tard. Les plus proches d'abord.
+ * Enfin, les devoirs sans aucune date (ni cours) : ils sont à faire, mais ne seraient nulle part ailleurs
+ * (retours du 28/11/2026). Pas les tâches de projet sans date, bien trop nombreuses pour cette liste.
  * Ce sont des tâches, jamais des modules : les modules, eux, se répètent.
  */
-export function toPlaceOn(open: TaskItem[], day: string, today: string): { planned: TaskItem[]; deadlines: TaskItem[] } {
+export function toPlaceOn(open: TaskItem[], day: string, today: string): { planned: TaskItem[]; deadlines: TaskItem[]; undated: TaskItem[] } {
   const free = (task: TaskItem) => task.blockId === null && task.subtasksTotal === 0;
   const groups = selectToday(open, today);
   const planned = (day === today ? [...groups.overdue, ...groups.today] : selectPlannedOn(open, day, today)).filter(free);
@@ -42,7 +44,10 @@ export function toPlaceOn(open: TaskItem[], day: string, today: string): { plann
         (task.scheduledDate === null || task.scheduledDate <= day),
     )
     .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
-  return { planned, deadlines };
+  const undated = open.filter(
+    (task) => free(task) && isHomework(task) && !listed.has(task.id) && task.scheduledDate === null && task.dueDate === null,
+  );
+  return { planned, deadlines, undated };
 }
 
 /**

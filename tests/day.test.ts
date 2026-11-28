@@ -39,6 +39,7 @@ import {
   setTasksBlockStatement,
 } from '@/domains/day/repository';
 import { buildFillProposals, busyItemsOn, toPlaceOn } from '@/domains/day/service';
+import { insertSubjectStatement } from '@/domains/school/subjects/repository';
 import { blockNotices } from '@/domains/notifications/model';
 import { effectiveDate, isTaskForToday } from '@/domains/tasks/model';
 import { getTask, insertTaskStatement, listOpenTasks, listTasksInBlocks } from '@/domains/tasks/repository';
@@ -380,13 +381,24 @@ describe('journée : notifications', () => {
 describe('journée : à caser', () => {
   it('montre ce qui est prévu ce jour-là, puis les échéances des deux semaines pas encore placées', async () => {
     const { db } = createTestDb();
-    const add = (id: string, title: string, patch: { scheduledDate?: string | null; dueDate?: string | null } = {}) =>
+    const add = (id: string, title: string, patch: { scheduledDate?: string | null; dueDate?: string | null; subjectId?: string } = {}) =>
       insertTaskStatement(
         id,
-        { title, projectId: null, subjectId: null, scheduledDate: patch.scheduledDate ?? null, dueDate: patch.dueDate ?? null, priority: 1, estimateMin: 30, notes: null },
+        {
+          title,
+          projectId: null,
+          subjectId: patch.subjectId ?? null,
+          scheduledDate: patch.scheduledDate ?? null,
+          dueDate: patch.dueDate ?? null,
+          priority: 1,
+          estimateMin: 30,
+          notes: null,
+        },
         NOW,
       );
     await db.batch([
+      insertSubjectStatement('anglais', { name: 'Anglais', color: 'blue', teacher: null, room: null, coefficient: 1 }, NOW),
+      add('devoir-libre', 'Devoir sans date', { subjectId: 'anglais' }),
       add('prevue', 'Prévue aujourd’hui', { scheduledDate: TODAY }),
       add('retard', 'En retard', { dueDate: '2026-11-20' }),
       add('lundi', 'Devoir pour lundi', { dueDate: '2026-11-30' }),
@@ -405,6 +417,8 @@ describe('journée : à caser', () => {
     expect(titles(today.planned).sort()).toEqual(['En retard', 'Prévue aujourd’hui']);
     // Les plus proches d'abord ; ni ce qui est prévu un jour plus tard, ni ce qui est loin, ni ce qui est placé.
     expect(titles(today.deadlines)).toEqual(['Devoir pour lundi', 'Deadline mardi']);
+    // Un devoir sans aucune date y est aussi ; une tâche sans date, non (bien trop nombreuses).
+    expect(titles(today.undated)).toEqual(['Devoir sans date']);
 
     // Le samedi : ce qui est prévu ce jour-là, puis les échéances à partir de samedi.
     const saturday = toPlaceOn(open, '2026-11-28', TODAY);
