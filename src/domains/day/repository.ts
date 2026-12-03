@@ -1,4 +1,4 @@
-import type { Db, Statement } from '@/core/db';
+import type { Db, SqlValue, Statement } from '@/core/db';
 import type { BlockInput, BlockStatus, DayBlock, Module, ModuleInput, WeekTemplate, WeekTemplateBlock } from './model';
 
 // ─── Modules ────────────────────────────────────────────────────────────────
@@ -106,6 +106,26 @@ export function setTasksBlockStatement(taskIds: string[], blockId: string | null
 
 export function setBlockStatusStatement(id: string, status: BlockStatus, now: string): Statement {
   return updateBlockStatement(id, { status }, now);
+}
+
+/**
+ * Un bloc suit ses tâches (retours du 03/12/2026) : quand la dernière est terminée, où que ce soit (page
+ * Projet, Tâches, le bloc lui-même), un bloc « Prévu » passe à « Fait » ; quand l'une d'elles est rouverte,
+ * un bloc « Fait » redevient « Prévu ». Un bloc « Raté » ne bouge pas, ni un bloc sans tâche.
+ * `taskIds` : une sous-requête qui donne les tâches qui viennent de changer ; à jouer après elles, dans le même lot.
+ */
+export function blocksFollowTasksStatement(done: boolean, taskIds: { sql: string; params: SqlValue[] }, now: string): Statement {
+  const ofTasks = `id IN (SELECT block_id FROM tasks WHERE block_id IS NOT NULL AND id IN (${taskIds.sql}))`;
+  const open = 'SELECT 1 FROM tasks t WHERE t.block_id = day_blocks.id AND t.status <> \'done\'';
+  return done
+    ? {
+        sql: `UPDATE day_blocks SET status = 'done', updated_at = ? WHERE status = 'planned' AND ${ofTasks} AND NOT EXISTS (${open})`,
+        params: [now, ...taskIds.params],
+      }
+    : {
+        sql: `UPDATE day_blocks SET status = 'planned', updated_at = ? WHERE status = 'done' AND ${ofTasks} AND EXISTS (${open})`,
+        params: [now, ...taskIds.params],
+      };
 }
 
 // ─── Semaines types ─────────────────────────────────────────────────────────

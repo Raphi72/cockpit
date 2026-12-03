@@ -21,6 +21,7 @@ import {
   overlapsOf,
   proposeFill,
   resizedEnd,
+  resizedStart,
   toMinutes,
   validateBlock,
   validateModule,
@@ -42,7 +43,16 @@ import { buildFillProposals, busyItemsOn, toPlaceOn } from '@/domains/day/servic
 import { insertSubjectStatement } from '@/domains/school/subjects/repository';
 import { blockNotices } from '@/domains/notifications/model';
 import { effectiveDate, isTaskForToday } from '@/domains/tasks/model';
-import { getTask, insertTaskStatement, listOpenTasks, listTasksInBlocks } from '@/domains/tasks/repository';
+import {
+  blocksAfterRestoreStatements,
+  getTask,
+  insertTaskStatement,
+  listOpenTasks,
+  listTasksAround,
+  listTasksInBlocks,
+  restoreTaskStatusStatement,
+  updateTaskStatements,
+} from '@/domains/tasks/repository';
 import { createTestDb } from './support/test-db';
 
 const NOW = '2026-11-26T10:00:00.000Z';
@@ -95,6 +105,10 @@ describe('journée : heures et blocs', () => {
     expect(movedBlock({ startsAt: '10:00', endsAt: '12:00' }, TODAY, 23 * 60)).toMatchObject({ startsAt: '22:00', endsAt: '24:00' });
     expect(resizedEnd({ startsAt: '10:00' }, 12 * 60 + 20)).toBe('12:15');
     expect(resizedEnd({ startsAt: '10:00' }, 9 * 60)).toBe('10:15');
+    // Par le haut : la fin ne bouge pas, 15 minutes au moins, pas avant minuit.
+    expect(resizedStart({ endsAt: '12:00' }, 9 * 60 + 40)).toBe('09:45');
+    expect(resizedStart({ endsAt: '12:00' }, 13 * 60)).toBe('11:45');
+    expect(resizedStart({ endsAt: '01:00' }, -90)).toBe('00:00');
   });
 
   it('valide un module et un bloc', () => {
@@ -424,5 +438,64 @@ describe('journée : à caser', () => {
     const saturday = toPlaceOn(open, '2026-11-28', TODAY);
     expect(titles(saturday.planned)).toEqual(['Prévue samedi, pour mardi']);
     expect(titles(saturday.deadlines)).toEqual(['Devoir pour lundi', 'Deadline mardi']);
+  });
+});
+
+describe('un bloc suit ses tâches (retours du 03/12/2026)', () => {
+  const status = async (db: ReturnType<typeof createTestDb>['db'], id: string) =>
+    (await db.queryOne<{ status: string }>('SELECT status FROM day_blocks WHERE id = ?', [id]))?.status;
+  const add = (id: string, parentId: string | null = null) =>
+    insertTaskStatement(
+      id,
+      { title: id, projectId: null, subjectId: null, parentId, scheduledDate: TODAY, dueDate: TODAY, priority: 1, estimateMin: 30, notes: null },
+      NOW,
+    );
+
+  it('terminée ailleurs, sa dernière tâche fait passer le bloc à « Fait » ; rouverte, il redevient « Prévu »', async () => {
+    const { db } = createTestDb();
+    await db.batch([
+      add('devis'),
+      add('mail'),
+      insertBlockStatement('b1', blockFromModule(sport, TODAY, 9 * 60), NOW),
+      setTasksBlockStatement(['devis', 'mail'], 'b1', NOW),
+    ]);
+    await db.batch(updateTaskStatements('devis', { status: 'done' }, NOW));
+    expect(await status(db, 'b1')).toBe('planned');
+    await db.batch(updateTaskStatements('mail', { status: 'done' }, NOW));
+    expect(await status(db, 'b1')).toBe('done');
+    await db.batch(updateTaskStatements('mail', { status: 'todo' }, NOW));
+    expect(await status(db, 'b1')).toBe('planned');
+  });
+
+  it('une sous-tâche qui termine sa parente fait aussi le bloc de la parente', async () => {
+    const { db } = createTestDb();
+    await db.batch([
+      add('parente'),
+      add('sous', 'parente'),
+      insertBlockStatement('b1', blockFromModule(sport, TODAY, 9 * 60), NOW),
+      setTasksBlockStatement(['parente'], 'b1', NOW),
+    ]);
+    await db.batch(updateTaskStatements('sous', { status: 'done' }, NOW));
+    expect(await status(db, 'b1')).toBe('done');
+  });
+
+  it('un bloc « Raté » ne bouge pas, et « Annuler » remet le bloc avec ses tâches', async () => {
+    const { db } = createTestDb();
+    await db.batch([
+      add('devis'),
+      add('mail'),
+      insertBlockStatement('b1', blockFromModule(sport, TODAY, 9 * 60), NOW),
+      insertBlockStatement('b2', { ...blockFromModule(sport, TODAY, 14 * 60), status: 'missed' }, NOW),
+      setTasksBlockStatement(['devis'], 'b1', NOW),
+      setTasksBlockStatement(['mail'], 'b2', NOW),
+    ]);
+    await db.batch(updateTaskStatements('mail', { status: 'done' }, NOW));
+    expect(await status(db, 'b2')).toBe('missed');
+
+    const before = await listTasksAround(db, ['devis']);
+    await db.batch(updateTaskStatements('devis', { status: 'done' }, NOW));
+    expect(await status(db, 'b1')).toBe('done');
+    await db.batch([...before.map((t) => restoreTaskStatusStatement(t, NOW)), ...blocksAfterRestoreStatements(['devis'], NOW)]);
+    expect(await status(db, 'b1')).toBe('planned');
   });
 });

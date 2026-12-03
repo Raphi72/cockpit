@@ -1,5 +1,6 @@
 import { sqlDaysModifier } from '@/core/dates';
 import type { Db, SqlValue, Statement } from '@/core/db';
+import { blocksFollowTasksStatement } from '@/domains/day/repository';
 import { exclusiveAttachment, type NewTaskInput, type TaskItem, type TaskPatch, type TreePlacement } from './model';
 
 const COLUMNS = `
@@ -218,6 +219,8 @@ export function updateTaskStatements(id: string, requested: TaskPatch, now: stri
     params: [now, id],
   };
 
+  // Les tâches dont le statut a pu changer : elle, ses sous-tâches, sa parente. Leurs blocs de la Journée suivent.
+  const touched = { sql: `SELECT id FROM tasks WHERE id = ? OR parent_id = ? OR id = ${parentOf}`, params: [id, id, id] };
   if (patch.status === 'done') {
     statements.push(
       {
@@ -230,9 +233,10 @@ export function updateTaskStatements(id: string, requested: TaskPatch, now: stri
                 AND NOT EXISTS (SELECT 1 FROM tasks c WHERE c.parent_id = tasks.id AND c.status <> 'done')`,
         params: [now, now, id],
       },
+      blocksFollowTasksStatement(true, touched, now),
     );
   } else if (patch.status !== undefined) {
-    statements.push(reopenParentIfOpenChild);
+    statements.push(reopenParentIfOpenChild, blocksFollowTasksStatement(false, touched, now));
   }
 
   if (patch.projectId !== undefined || patch.subjectId !== undefined) {
@@ -339,6 +343,13 @@ export function restoreTaskStatusStatement(task: Pick<TaskItem, 'id' | 'status' 
     sql: 'UPDATE tasks SET status = ?, completed_at = ?, updated_at = ? WHERE id = ?',
     params: [task.status, task.completedAt, now, task.id],
   };
+}
+
+/** Après « Annuler » (tâches remises comme avant) : leurs blocs de la Journée suivent, dans un sens ou dans l'autre. */
+export function blocksAfterRestoreStatements(taskIds: string[], now: string): Statement[] {
+  if (taskIds.length === 0) return [];
+  const touched = { sql: taskIds.map(() => '?').join(', '), params: taskIds };
+  return [blocksFollowTasksStatement(true, touched, now), blocksFollowTasksStatement(false, touched, now)];
 }
 
 /**

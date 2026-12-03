@@ -196,10 +196,16 @@ export function movedBlock(block: Pick<DayBlock, 'startsAt' | 'endsAt'>, date: s
   return { date, startsAt: fromMinutes(start), endsAt: fromMinutes(start + duration) };
 }
 
-/** Un bloc étiré : nouvelle fin au quart d'heure, 15 minutes au moins, jamais après minuit. */
+/** Un bloc étiré par le bas : nouvelle fin au quart d'heure, 15 minutes au moins, jamais après minuit. */
 export function resizedEnd(block: Pick<DayBlock, 'startsAt'>, endMin: number): string {
   const start = toMinutes(block.startsAt);
   return fromMinutes(Math.min(Math.max(snap(endMin), start + MIN_BLOCK_MIN), DAY_MINUTES));
+}
+
+/** Un bloc étiré par le haut : nouveau début au quart d'heure, la fin ne bouge pas ; 15 minutes au moins, pas avant minuit. */
+export function resizedStart(block: Pick<DayBlock, 'endsAt'>, startMin: number): string {
+  const end = toMinutes(block.endsAt);
+  return fromMinutes(Math.max(Math.min(snap(startMin), end - MIN_BLOCK_MIN), 0));
 }
 
 /** « 1 h 30 », « 45 min » */

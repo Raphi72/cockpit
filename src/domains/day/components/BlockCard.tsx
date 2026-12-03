@@ -8,9 +8,12 @@ import type { TaskItem } from '@/domains/tasks/model';
 import { useTaskSheet } from '@/domains/tasks/sheet-store';
 import { useUpdateBlock } from '../hooks';
 import { moduleIcon } from '../icons';
-import { blockDuration, blockLoad, formatMinutes, resizedEnd, toMinutes, type BusyItem, type DayBlock } from '../model';
+import { blockDuration, blockLoad, formatMinutes, resizedEnd, resizedStart, toMinutes, type BusyItem, type DayBlock } from '../model';
 import type { DayDragData, DayDropData } from './drag';
 import { colorVar } from '@/ui/data/ColorDot';
+
+/** Le bord qu'on étire. */
+type Edge = 'start' | 'end';
 
 /** Une tâche dans un bloc : sa case, son titre (un clic l'ouvre) ; on peut la glisser ailleurs. */
 function BlockTask({ task }: { task: TaskItem }) {
@@ -50,8 +53,8 @@ type BlockCardProps = {
 
 /**
  * Un bloc posé : on le glisse pour le déplacer (au quart d'heure, sur un autre jour en semaine), on
- * l'étire par le bas pour changer sa durée, on y dépose des tâches. Un chevauchement avec un cours ou
- * un rendez-vous est signalé, sans être interdit.
+ * l'étire par le haut (il commence plus tôt ou plus tard) ou par le bas (il finit plus tôt ou plus tard),
+ * on y dépose des tâches. Un chevauchement avec un cours ou un rendez-vous est signalé, sans être interdit.
  */
 export const BlockCard = memo(function BlockCard(props: BlockCardProps) {
   const { block, tasks, firstHour, hourHeight } = props;
@@ -59,37 +62,66 @@ export const BlockCard = memo(function BlockCard(props: BlockCardProps) {
   const drop = useDroppable({ id: `block:${block.id}`, data: { kind: 'block', block } satisfies DayDropData });
   const update = useUpdateBlock();
   const Icon = moduleIcon(block.icon);
-  // Étirement en cours : la fin affichée suit le pointeur, enregistrée au relâchement.
-  const [stretchEnd, setStretchEnd] = useState<string | null>(null);
-  const stretch = useRef<{ y: number; end: number } | null>(null);
+  // Étirement en cours, par le haut ou par le bas : l'heure affichée suit le pointeur, enregistrée au relâchement.
+  const [stretched, setStretched] = useState<{ edge: Edge; time: string } | null>(null);
+  const stretch = useRef<{ edge: Edge; y: number; minutes: number } | null>(null);
 
-  const endsAt = stretchEnd ?? block.endsAt;
-  const start = toMinutes(block.startsAt);
+  const startsAt = stretched?.edge === 'start' ? stretched.time : block.startsAt;
+  const endsAt = stretched?.edge === 'end' ? stretched.time : block.endsAt;
+  const start = toMinutes(startsAt);
   const top = ((start - firstHour * 60) / 60) * hourHeight;
   const height = Math.max(((toMinutes(endsAt) - start) / 60) * hourHeight - 2, 20);
-  const load = blockLoad({ startsAt: block.startsAt, endsAt }, tasks);
+  const load = blockLoad({ startsAt, endsAt }, tasks);
   const compact = props.compact || height < 44;
   const done = block.status === 'done';
   const missed = block.status === 'missed';
 
-  const onStretchStart = (event: PointerEvent<HTMLDivElement>) => {
+  const onStretchStart = (edge: Edge) => (event: PointerEvent<HTMLDivElement>) => {
     event.stopPropagation();
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    stretch.current = { y: event.clientY, end: toMinutes(block.endsAt) };
+    stretch.current = { edge, y: event.clientY, minutes: toMinutes(edge === 'start' ? block.startsAt : block.endsAt) };
   };
   const onStretchMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (!stretch.current) return;
-    const minutes = stretch.current.end + ((event.clientY - stretch.current.y) / hourHeight) * 60;
-    setStretchEnd(resizedEnd(block, minutes));
+    const current = stretch.current;
+    if (!current) return;
+    const minutes = current.minutes + ((event.clientY - current.y) / hourHeight) * 60;
+    setStretched({ edge: current.edge, time: current.edge === 'start' ? resizedStart(block, minutes) : resizedEnd(block, minutes) });
   };
   const onStretchEnd = () => {
-    const end = stretchEnd;
+    const result = stretched;
     stretch.current = null;
-    setStretchEnd(null);
-    if (!end || end === block.endsAt) return;
-    update.mutate({ block, patch: { endsAt: end }, undoable: `« ${block.title} » jusqu’à ${end}.` });
+    setStretched(null);
+    if (!result) return;
+    if (result.edge === 'start') {
+      if (result.time === block.startsAt) return;
+      update.mutate({ block, patch: { startsAt: result.time }, undoable: `« ${block.title} » commence à ${result.time}.` });
+    } else {
+      if (result.time === block.endsAt) return;
+      update.mutate({ block, patch: { endsAt: result.time }, undoable: `« ${block.title} » jusqu’à ${result.time}.` });
+    }
   };
+  // Les poignées, en haut et en bas. Au doigt, une poignée ne fait pas défiler la page : elle étire le bloc
+  // (et ne lance pas le glisser du bloc entier). Plus fines sur un bloc court, pour qu'il reste à saisir.
+  const handle = (edge: Edge) => (
+    <div
+      onPointerDown={onStretchStart(edge)}
+      onPointerMove={onStretchMove}
+      onPointerUp={onStretchEnd}
+      onPointerCancel={onStretchEnd}
+      onTouchStart={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
+      aria-hidden
+      title={edge === 'start' ? 'Étirer vers le haut' : 'Étirer vers le bas'}
+      className={
+        `absolute inset-x-0 ${edge === 'start' ? 'top-0' : 'bottom-0'} cursor-ns-resize phone:touch-none ` +
+        (stretched?.edge === edge ? 'opacity-100 ' : 'opacity-0 group-hover:opacity-100 phone:opacity-100 ') +
+        (height < 44 ? 'h-1.5 phone:h-2' : 'h-2 phone:h-4')
+      }
+    >
+      <span className={`mx-auto block h-[3px] w-6 rounded-full bg-ink-3/50 ${edge === 'start' ? 'mt-[2px]' : 'mt-[3px]'}`} />
+    </div>
+  );
 
   const style: CSSProperties = {
     top,
@@ -118,7 +150,7 @@ export const BlockCard = memo(function BlockCard(props: BlockCardProps) {
       onKeyDown={(event) => {
         if (event.key === 'Enter') props.onOpen(block);
       }}
-      title={`${block.title} · ${block.startsAt} – ${endsAt}${props.overlaps.length ? ` · chevauche ${props.overlaps.map((o) => o.title).join(', ')}` : ''}`}
+      title={`${block.title} · ${startsAt} – ${endsAt}${props.overlaps.length ? ` · chevauche ${props.overlaps.map((o) => o.title).join(', ')}` : ''}`}
       style={style}
       className={
         'group absolute z-[2] flex cursor-grab flex-col overflow-hidden rounded-md border-l-[3px] px-2 text-meta leading-snug outline-none ' +
@@ -136,7 +168,7 @@ export const BlockCard = memo(function BlockCard(props: BlockCardProps) {
         {props.overlaps.length > 0 && <TriangleAlert className="size-3.5 shrink-0 text-warning" strokeWidth={2} aria-label="Chevauchement" />}
         {!compact && (
           <span className="tnum ml-auto shrink-0 text-ink-3">
-            {block.startsAt} – {endsAt}
+            {startsAt} – {endsAt}
           </span>
         )}
       </span>
@@ -150,27 +182,15 @@ export const BlockCard = memo(function BlockCard(props: BlockCardProps) {
       {!compact && (
         <span className={`tnum mt-auto pt-0.5 ${load.free < 0 ? 'text-warning' : 'text-ink-3'}`}>
           {tasks.length === 0
-            ? formatMinutes(blockDuration({ startsAt: block.startsAt, endsAt }))
+            ? formatMinutes(blockDuration({ startsAt, endsAt }))
             : load.free >= 0
               ? `${formatMinutes(load.free)} libres`
               : `déborde de ${formatMinutes(-load.free)}`}
         </span>
       )}
-      {/* Poignée du bas : étirer le bloc. */}
-      <div
-        // Au doigt, la poignée ne fait pas défiler la page : elle étire le bloc.
-        onPointerDown={onStretchStart}
-        onPointerMove={onStretchMove}
-        onPointerUp={onStretchEnd}
-        onPointerCancel={onStretchEnd}
-        // Le doigt sur la poignée étire le bloc ; il ne lance pas le glisser du bloc entier.
-        onTouchStart={(event) => event.stopPropagation()}
-        onClick={(event) => event.stopPropagation()}
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize opacity-0 group-hover:opacity-100 phone:h-4 phone:touch-none phone:opacity-100"
-      >
-        <span className="mx-auto mt-[3px] block h-[3px] w-6 rounded-full bg-ink-3/50" />
-      </div>
+      {/* Un bloc tout petit (un quart d'heure) garde de quoi être saisi : seulement la poignée du bas. */}
+      {(height >= 28 || stretched?.edge === 'start') && handle('start')}
+      {handle('end')}
     </div>
   );
 });

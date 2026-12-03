@@ -24,6 +24,7 @@ import {
   restoreTaskFieldsStatement,
   restoreTaskStatement,
   restoreTaskStatusStatement,
+  blocksAfterRestoreStatements,
   listPlanState,
   savePlanStatements,
   setPlannedOnStatement,
@@ -95,6 +96,9 @@ function invalidateAfterTaskChange(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all });
   void queryClient.invalidateQueries({ queryKey: queryKeys.projects.all });
   void queryClient.invalidateQueries({ queryKey: queryKeys.agenda.all });
+  // Un bloc de la Journée suit ses tâches (fait quand elles le sont), et un bloc fait coche ses habitudes.
+  void queryClient.invalidateQueries({ queryKey: queryKeys.day.all });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.habits.all });
 }
 
 /** Applique un changement à toutes les listes et fiches en cache, avant la base : rien n'attend. */
@@ -157,7 +161,7 @@ async function commitCompletion(queryClient: QueryClient, task: TaskItem): Promi
           onClick: () => {
             const at = nowTimestamp();
             void db
-              .batch(before.map((t) => restoreTaskStatusStatement(t, at)))
+              .batch([...before.map((t) => restoreTaskStatusStatement(t, at)), ...blocksAfterRestoreStatements(before.map((t) => t.id), at)])
               .then(() => invalidateAfterTaskChange(queryClient));
           },
         },
@@ -249,7 +253,7 @@ export function useBulkUpdateTasks() {
           onClick: () => {
             const now = nowTimestamp();
             void db
-              .batch(before.map((task) => restoreTaskFieldsStatement(task, now)))
+              .batch([...before.map((task) => restoreTaskFieldsStatement(task, now)), ...blocksAfterRestoreStatements(before.map((t) => t.id), now)])
               .then(() => invalidateAfterTaskChange(queryClient));
           },
         },

@@ -173,15 +173,26 @@ export function usePlaceTask() {
 }
 
 /**
+ * Un bloc qui part (remis à caser, jeté) quitte la journée affichée tout de suite, sans attendre la base :
+ * jamais de bloc qui reste à l'écran alors qu'il est déjà ailleurs. La relecture qui suit remet tout d'accord.
+ */
+async function dropCachedBlock(queryClient: QueryClient, id: string) {
+  await queryClient.cancelQueries({ queryKey: [...queryKeys.day.all, 'blocks'] });
+  queryClient.setQueriesData<DayBlock[]>({ queryKey: [...queryKeys.day.all, 'blocks'] }, (blocks) => blocks?.filter((b) => b.id !== id));
+}
+
+/**
  * Remet un bloc dans « À caser » : il redevient un module « pour une fois » et ses tâches en sortent,
  * dans le même lot. Un bloc qui n'existait que pour une de ses tâches disparaît seulement : la tâche revient
- * seule (unplaceKeepsModule). « Annuler » repose le bloc, avec ses tâches.
+ * seule (unplaceKeepsModule). Un bloc déjà parti (geste en double) ne laisse pas de second module.
+ * « Annuler » repose le bloc, avec ses tâches.
  */
 export function useUnplaceBlock() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (block: DayBlock) => {
       const row = await db.queryOne<Record<string, unknown>>('SELECT * FROM day_blocks WHERE id = ?', [block.id]);
+      if (!row) return { row, taskIds: [], moduleId: null };
       const taskIds = await listBlockTaskIds(db, block.id);
       const moduleId = unplaceKeepsModule(block, await listBlockTaskTitles(db, block.id)) ? newId() : null;
       await db.batch([
@@ -190,6 +201,8 @@ export function useUnplaceBlock() {
       ]);
       return { row, taskIds, moduleId };
     },
+    onMutate: (block) => dropCachedBlock(queryClient, block.id),
+    onError: () => invalidateDay(queryClient),
     onSuccess: ({ row, taskIds, moduleId }, block) => {
       invalidateDay(queryClient);
       if (!row) return;
@@ -238,6 +251,8 @@ export function useDeleteBlock() {
       await db.batch([deleteBlockStatement(id)]);
       return { block, row, taskIds };
     },
+    onMutate: (id) => dropCachedBlock(queryClient, id),
+    onError: () => invalidateDay(queryClient),
     onSuccess: ({ block, row, taskIds }) => {
       invalidateDay(queryClient);
       if (!block || !row) return;
