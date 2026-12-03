@@ -60,7 +60,10 @@ Tu y poses des **blocs** :
 - **Modules** (à droite) : des blocs tout faits (Sport, Deep work, Devoirs…). Glisse-en un sur la journée,
   à l'heure voulue. « + Nouveau » en crée un.
 - **Un clic sur une heure libre** pose un bloc à cette heure.
-- **Déplacer** : glisse le bloc. **Allonger** : tire son bord du bas.
+- **Déplacer** : glisse le bloc. **Allonger ou raccourcir** : tire son bord du bas (il finit plus tard ou plus
+  tôt) ou son bord du haut (il commence plus tôt ou plus tard).
+- **Fait tout seul** : quand toutes les tâches d'un bloc sont cochées, où que ce soit (page Projet, Tâches,
+  ou dans le bloc), le bloc passe à « Fait » ; en rouvrir une le remet à « Prévu ».
 - **Supprimer** : prends le bloc et lâche-le dans la **corbeille** qui apparaît en bas de l'écran.
 - Ce qui se chevauche se range côte à côte.
 
@@ -112,7 +115,10 @@ l'arrêter. **Coche** au fur et à mesure : la tâche est vraiment terminée dan
   Journée** (tes blocs de travail). La semaine passe en **ambre** quand le temps posé ne suffit pas ; un clic
   l'ouvre dans la Journée pour y poser des blocs. Sous chaque projet, ses heures de la semaine. Une tâche sans
   deadline (ni celle de son projet) ne compte pas : donne une deadline au projet, ses tâches s'y répartissent.
-- **Finances** : comptes, encaissements attendus et reçus, transactions.
+- **Finances** : comptes, encaissements attendus et reçus, transactions. Pour corriger un solde, clique sur
+  son montant en haut de la page et tape ce que ta banque affiche. L'onglet **Soldes** garde chaque
+  correction (le solde saisi et l'écart) et trace la courbe du compte choisi (pro ou perso) sur 3 mois, un an
+  ou depuis le début ; survole-la pour lire le solde d'un jour.
 - **Couleurs** : chaque projet, client ou matière peut avoir la couleur de ton choix (la palette, ou
   « Autre couleur »).
 
@@ -216,7 +222,7 @@ pour passer à l'onglet suivant (ou précédent) :
 Tu y fais comme sur le PC : cocher, ajouter une tâche ou un devoir, toucher une tâche pour ouvrir sa fiche
 (dates, projet, notes, sous-tâches), créer un projet ou un événement. La **Journée** est celle du PC, en vue
 jour : **touche une heure** pour y poser un module (ou un bloc libre, jusqu'à 4 h), touche un bloc pour le
-changer (sa **durée** en un geste), tire sa **poignée du bas** pour l'allonger, « Remplir les trous » propose
+changer (sa **durée** en un geste), tire sa **poignée du haut ou du bas** pour l'étirer, « Remplir les trous » propose
 des blocs ; tes modules et « À caser » sont dessous, et se posent sur la journée par un appui long puis en
 glissant. L'**Agenda** montre la
 semaine en haut, puis le jour choisi : échéances, cours, rendez-vous et événements Google. Sur Aujourd'hui

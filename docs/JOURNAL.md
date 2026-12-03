@@ -7,6 +7,30 @@ design system, plan, V2) ; ce journal garde l'histoire.
 
 ## Points à reprendre, retours d'usage et choix faits
 
+**Retours du 03/12/2026 (prochaine version)**, à confirmer à l'usage :
+- **Journée : étirer par le haut** : une poignée en haut du bloc comme en bas (`resizedStart`) ; il commence
+  plus tôt ou plus tard, sa fin ne bouge pas, au quart d'heure, 15 minutes au moins, avec « Annuler ». Un bloc
+  d'un quart d'heure n'a que la poignée du bas (il doit rester à saisir, surtout au doigt).
+- **Téléphone : un bloc remis « À caser » restait sur la Journée** (l'utilisateur : « il ne quitte pas la
+  Journée »). Cause trouvée : TanStack Query met lectures et écritures en pause dès que le système annonce une
+  coupure de réseau (`networkMode: 'online'` par défaut) ; vérifié dans le navigateur, le geste ne faisait
+  alors rien jusqu'au retour du réseau. Tout passe en `networkMode: 'always'` (`app/query-client.ts`), la base
+  étant locale. En plus, un bloc remis à caser ou jeté quitte l'écran tout de suite (`dropCachedBlock`), et un
+  geste en double ne crée plus de second module. Le doublon exact n'a pas été reproduit au doigt : à
+  surveiller.
+- **Un bloc suit ses tâches** (choix de l'utilisateur : « fait si toutes ses tâches le sont ») : la dernière
+  tâche d'un bloc terminée où que ce soit (page Projet, Tâches, sélection, mini-fenêtre, le bloc lui-même)
+  le fait passer de « Prévu » à « Fait » ; en rouvrir une le remet à « Prévu ». Écrit en SQL dans le lot
+  d'`updateTaskStatements` (`blocksFollowTasksStatement`), comme la parente qui suit ses sous-tâches ;
+  « Annuler » remet aussi le bloc. Un bloc « Raté » ou sans tâche ne bouge pas. Marquer le bloc « Fait » ne
+  termine pas ses tâches.
+- **Finances : onglet « Soldes »** (choix de l'utilisateur : un onglet) : le compte (pro, perso…) et la
+  période (3 mois, 1 an par défaut, Tout ; jamais avant le premier mouvement), la courbe du solde de fin de
+  journée (en escalier, calculée à partir des transactions, rien de stocké), les corrections en points ; au
+  survol, le jour et son solde. Dessous, **Corrections** : chaque ajustement, le plus récent d'abord, avec le
+  solde qu'il donnait (le solde saisi) et l'écart ; un clic l'ouvre (date, montant, Supprimer). Le compte
+  choisi est celui du filtre des Transactions (`account` dans l'adresse). PC seulement, comme l'argent.
+
 **Correctif (28/11/2026, 2.8.2)** : un devoir sans date ni cours n'apparaissait nulle part dans « À caser » (ni prévu ce jour-là, ni d'échéance). Il y a maintenant un groupe « Devoirs sans date » (`toPlaceOn`, champ `undated`) ; pas les tâches de projet sans date, bien trop nombreuses.
 
 **Correctif (27/11/2026, 2.8.1, premier essai de la mise à jour automatique)** : un bloc né d'une tâche « à caser », remis à caser, devenait un module « pour une fois » en plus de la tâche, qui revenait aussi : un double. Il disparaît maintenant seul et la tâche revient (`unplaceKeepsModule` : pas de module d'origine et le nom d'une de ses tâches).

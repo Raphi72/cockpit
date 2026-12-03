@@ -132,5 +132,7 @@ export const queryKeys = {
     categories: ['finance', 'categories'] as const,
     /** Faut-il encore demander les soldes de départ ? */
     needsInitialBalances: ['finance', 'needs-initial-balances'] as const,
+    /** Les mouvements d'un compte : sa courbe et ses corrections (onglet Soldes). */
+    movements: (accountId: string) => ['finance', 'movements', accountId] as const,
   },
 };

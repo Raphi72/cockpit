@@ -1,5 +1,5 @@
 import type { Db, Statement } from '@/core/db';
-import type { Account, AccountKind, ManagedAccount } from './model';
+import type { Account, AccountKind, AccountMovement, ManagedAccount } from './model';
 
 /** Comptes actifs, le compte pro en premier, avec leur solde calculé (vue `account_balances`). */
 export function listAccounts(db: Db): Promise<Account[]> {
@@ -60,6 +60,16 @@ export function adjustBalanceStatement(
           WHERE account_id = ? AND balance_cents <> ?`,
     params: [row.id, row.targetCents, row.date, row.label, now, now, row.accountId, row.targetCents],
   };
+}
+
+/** Tous les mouvements d'un compte (onglet Soldes) : la courbe et les corrections en sont calculées. */
+export function listAccountMovements(db: Db, accountId: string): Promise<AccountMovement[]> {
+  return db.query<AccountMovement>(
+    `SELECT id, date, amount_cents, kind, label, created_at
+     FROM transactions WHERE account_id = ?
+     ORDER BY date, created_at, id`,
+    [accountId],
+  );
 }
 
 /** Nombre d'ajustements : tant qu'il n'y en a aucun, aucun solde n'a été saisi. */

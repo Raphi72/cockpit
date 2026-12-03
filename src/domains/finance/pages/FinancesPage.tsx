@@ -11,6 +11,7 @@ import { Button } from '@/ui/primitives/Button';
 import { SegmentedTabs } from '@/ui/primitives/SegmentedTabs';
 import { InitialBalances } from '../accounts/components/InitialBalances';
 import { useAccounts, useNeedsInitialBalances } from '../accounts/hooks';
+import { BalancesView } from '../components/BalancesView';
 import { FinanceFigures } from '../components/FinanceFigures';
 import { RevenueView } from '../components/RevenueView';
 import { useFinanceSummary } from '../hooks';
@@ -251,6 +252,19 @@ export function FinancesPage() {
       )}
       {view === 'transactions' && (
         <TransactionsView search={search} onSearch={onSearch} today={today} onOpen={setEditingTransaction} />
+      )}
+      {view === 'balances' && (
+        <BalancesView
+          accountId={search.account}
+          range={search.range ?? '1y'}
+          onChange={({ account, range }) =>
+            onSearch({
+              ...(account !== undefined ? { account } : {}),
+              ...(range !== undefined ? { range: range === '1y' ? undefined : range } : {}),
+            })
+          }
+          today={today}
+        />
       )}
       {view === 'revenue' && <RevenueView year={search.year} onYear={(year) => onSearch({ year })} today={today} />}
 

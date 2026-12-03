@@ -12,6 +12,7 @@ import {
   adjustBalanceStatement,
   countAdjustments,
   insertAccountStatement,
+  listAccountMovements,
   listAccounts,
   listManagedAccounts,
   setAccountArchivedStatement,
@@ -20,6 +21,15 @@ import {
 
 export function useAccounts() {
   return useQuery({ queryKey: queryKeys.finance.accounts, queryFn: () => listAccounts(db) });
+}
+
+/** Les mouvements d'un compte, pour sa courbe et ses corrections (onglet Soldes). */
+export function useAccountMovements(accountId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.finance.movements(accountId ?? ''),
+    queryFn: () => listAccountMovements(db, accountId!),
+    enabled: accountId !== null,
+  });
 }
 
 /** Paramètres › Comptes : tous les comptes, archivés compris. */
