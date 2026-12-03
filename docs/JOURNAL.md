@@ -7,7 +7,7 @@ design system, plan, V2) ; ce journal garde l'histoire.
 
 ## Points à reprendre, retours d'usage et choix faits
 
-**Retours du 03/12/2026 (prochaine version)**, à confirmer à l'usage :
+**Retours du 03/12/2026 (2.9.0)**, à confirmer à l'usage :
 - **Journée : étirer par le haut** : une poignée en haut du bloc comme en bas (`resizedStart`) ; il commence
   plus tôt ou plus tard, sa fin ne bouge pas, au quart d'heure, 15 minutes au moins, avec « Annuler ». Un bloc
   d'un quart d'heure n'a que la poignée du bas (il doit rester à saisir, surtout au doigt).
